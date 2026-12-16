@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CHAOS CHESS</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<style>
+:root{--bg:#090b12;--panel:#151a27;--text:#edf0fa;--muted:#a3abc0;--accent:#d84b67}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 0,#20243a,#090b12 60%);color:var(--text);font:15px system-ui,sans-serif;min-height:100vh;padding:22px}
+main{max-width:980px;margin:auto;display:grid;grid-template-columns:minmax(280px,600px) minmax(240px,1fr);gap:22px;align-items:start}
+h1{font-size:clamp(28px,5vw,46px);letter-spacing:5px;margin:0 0 5px} .sub{color:var(--muted);margin:0 0 18px}
+#board{display:grid;grid-template-columns:repeat(8,1fr);border:7px solid #252b3b;border-radius:8px;overflow:hidden;box-shadow:0 18px 55px #0009;aspect-ratio:1}
+.square{border:0;position:relative;display:grid;place-items:center;padding:0;aspect-ratio:1;font-family:"Segoe UI Symbol",serif;font-size:clamp(27px,6.8vw,62px);cursor:pointer}
+.light{background:#e5d7bd;color:#171923}.dark{background:#71859a;color:#171923}
+.square.selected{box-shadow:inset 0 0 0 5px #f4d35e}.square.legal:after{content:"";position:absolute;width:24%;height:24%;border-radius:50%;background:#172b3b66}
+.square.capture:after{content:"";position:absolute;inset:5%;border:5px solid #b52e4b99;border-radius:50%}
+.square .coord{position:absolute;font:10px system-ui;opacity:.65;left:4px;top:3px}
+.panel{background:#151a27;border:1px solid #30384d;border-radius:12px;padding:17px;box-shadow:0 12px 35px #0005}
+#event{font-size:19px;font-weight:800;min-height:58px;color:#ff879b}
+#eventDesc{color:var(--muted);min-height:42px;line-height:1.45}
+.stat{display:flex;justify-content:space-between;border-top:1px solid #30384d;padding:10px 0;color:var(--muted)}
+.stat b{color:var(--text)}button.action{background:#30394e;color:white;border:1px solid #53617b;padding:10px 13px;border-radius:8px;cursor:pointer;font-weight:700;margin:5px 5px 0 0}
+button.action:hover{background:#46536d}button.action.primary{background:#9e2945;border-color:#d84b67}
+#log{max-height:210px;overflow:auto;color:#c0c8d8;font-size:13px;line-height:1.55}
+#status{font-weight:700;margin:13px 0;color:#e8d9a8}
+#flash{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:5;transition:opacity .25s}
+#flash.active{opacity:1;background:radial-gradient(circle,transparent 15%,#b51e3a55 100%)}
+body.doom #board{box-shadow:0 0 0 5px #9b1d3b,0 0 55px #bd183c99}
+body.domain #board{box-shadow:0 0 0 5px #d9b3b8,0 0 60px #a3002e}
+@media(max-width:760px){body{padding:12px}main{grid-template-columns:1fr}.panel{order:2}}
+</style>
+</head>
+<body>
+<div id="flash"></div>
+<main>
+<section>
+<h1>CHAOS CHESS</h1><p class="sub">Normal chess. Absolutely abnormal circumstances.</p>
+<div id="board" aria-label="Chess board"></div>
+<div id="status">White to move.</div>
+<button class="action" id="undo">↶ Undo</button>
+<button class="action" id="reset">Restart</button>
+<button class="action primary" id="chaos">UNLEASH CHAOS</button>
+</section>
+<aside class="panel">
+<div style="color:#a3abc0;font-size:11px;letter-spacing:2px;font-weight:800">CURRENT INCIDENT</div>
+<div id="event">THE BOARD IS PEACEFUL</div>
+<div id="eventDesc">For now. Make a move and see what the universe has planned.</div>
+<div class="stat"><span>Turn</span><b id="turn">White</b></div>
+<div class="stat"><span>Moves played</span><b id="moves">0</b></div>
+<div class="stat"><span>Chaos level</span><b id="level">0%</b></div>
+<h3 style="margin:18px 0 8px">Incident report</h3>
+<div id="log">No incidents reported. Suspiciously quiet.</div>
+</aside>
+</main>
+<script>
+const game = new Chess();
+const board = document.getElementById('board');
+const glyph = {wk:'♔',wq:'♕',wr:'♖',wb:'♗',wn:'♘',wp:'♙',bk:'♚',bq:'♛',br:'♜',bb:'♝',bn:'♞',bp:'♟'};
+let selected=null, legal=[], moveCount=0, chaos=0, incidentCount=0, log=[];
+const names={w:'White',b:'Black'};
+function draw(){
+ board.innerHTML='';
+ const rows=game.board();
+ rows.forEach((row,r)=>row.forEach((piece,c)=>{
+  const sq='abcdefgh'[c]+(8-r), btn=document.createElement('button');
+  btn.className='square '+((r+c)%2?'dark':'light');
+  if(selected===sq)btn.classList.add('selected');
+  const move=legal.find(m=>m.to===sq);
+  if(move)btn.classList.add(move.captured?'capture':'legal');
+  if(c===0){const co=document.createElement('span');co.className='coord';co.textContent=8-r;btn.append(co)}
+  if(piece)btn.append(document.createTextNode(glyph[piece.color+piece.type]));
+  btn.addEventListener('click',()=>clickSquare(sq));
+  board.append(btn);
+ }));
+ document.getElementById('turn').textContent=names[game.turn()];
+ document.getElementById('moves').textContent=moveCount;
+ document.getElementById('level').textContent=Math.min(100,chaos)+'%';
+ document.getElementById('status').textContent=game.isCheckmate()?`CHECKMATE — ${names[game.turn()==='w'?'b':'w']} wins.`:game.isDraw()?'Draw. Even chaos has limits.':`${names[game.turn()]} to move${game.isCheck()?' · CHECK':''}`;
+}
+function clickSquare(sq){
+ if(game.game_over())return;
+ if(selected && legal.some(m=>m.to===sq)){
+  const opts=legal.filter(m=>m.to===sq);
+  let promotion='q';
+  if(opts.some(m=>m.flags.includes('p'))){const choice=prompt('Promote to q, r, b, or n?','q');promotion=(choice||'q').toLowerCase();if(!'qrbn'.includes(promotion))promotion='q';}
+  game.move({from:selected,to:sq,promotion});selected=null;legal=[];moveCount++;draw();maybeIncident();return;
+ }
+ const piece=game.get(sq);
+ if(piece&&piece.color===game.turn()){selected=sq;legal=game.moves({square:sq,verbose:true});}
+ else{selected=null;legal=[];}
+ draw();
+}
+const incidents=[
+ {name:'SUKUNA: MALEVOLENT SHRINE',desc:'A domain spreads across the board. The squares glow red. The King has officially filed a complaint.',cls:'domain'},
+ {name:'FIRST AEON HAS SPAWNED',desc:'The First Aeon descends. All pieces briefly question whether free will was ever real.',cls:'doom'},
+ {name:'UNIVERSAL DESTRUCTION',desc:'The universe gets uninstalled. Reality flickers, then the board awkwardly reloads. Somehow, chess continues.',cls:'doom'},
+ {name:'GRAVITY.exe STOPPED WORKING',desc:'Gravity reverses for absolutely no reason. The pieces remain on their squares out of pure stubbornness.',cls:'domain'},
+ {name:'THE ROARING KNIGHT',desc:'A mysterious knight-shaped presence appears in the corner of your vision. Nobody is allowed to ask questions.',cls:'doom'},
+ {name:'THE NARRATOR IS AFK',desc:'The narrator left. No explanation, no commentary, just two kings and unresolved issues.',cls:''},
+ {name:'TIME LOOP',desc:'You have seen this position before. Probably. The move counter refuses to elaborate.',cls:'domain'},
+ {name:'THE MOON IS WATCHING',desc:'A pale moon appears above the board. It knows your opening theory. It is disappointed.',cls:''},
+ {name:'DOMAIN CLASH',desc:'Two impossible territories overlap. The board flashes, the laws of physics buffer, and nothing productive happens.',cls:'domain'}
+];
+function incident(){
+ const e=incidents[Math.floor(Math.random()*incidents.length)];
+ chaos=Math.min(100,chaos+Math.floor(8+Math.random()*19));incidentCount++;
+ document.body.classList.remove('doom','domain');if(e.cls)document.body.classList.add(e.cls);
+ document.getElementById('event').textContent=e.name;
+ document.getElementById('eventDesc').textContent=e.desc;
+ const flash=document.getElementById('flash');flash.classList.add('active');setTimeout(()=>flash.classList.remove('active'),350);
+ log.unshift(`<b>${incidentCount}.</b> ${e.name} — <span style="color:#8f9ab0">${e.desc}</span>`);
+ document.getElementById('log').innerHTML=log.slice(0,12).join('<br><br>');
+}
+function maybeIncident(){if(Math.random()<0.72)incident();else{document.getElementById('event').textContent='NOTHING HAPPENED';document.getElementById('eventDesc').textContent='The universe is saving its budget for something worse.'} }
+document.getElementById('chaos').onclick=incident;
+document.getElementById('undo').onclick=()=>{if(moveCount){game.undo();moveCount--;selected=null;legal=[];draw();}};
+document.getElementById('reset').onclick=()=>{game.reset();moveCount=0;chaos=0;incidentCount=0;log=[];selected=null;legal=[];document.body.classList.remove('doom','domain');document.getElementById('event').textContent='THE BOARD IS PEACEFUL';document.getElementById('eventDesc').textContent='For now. Make a move and see what the universe has planned.';document.getElementById('log').textContent='No incidents reported. Suspiciously quiet.';draw();};
+draw();
+</script>
+</body>
+</html>
