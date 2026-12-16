@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#090b12">
+<title>CHAOS ARENA — Character Chess</title>
+<style>
+:root{--bg:#090b12;--panel:#171c2a;--line:#343d52;--ink:#f2f3fa;--muted:#a6aec2;--red:#e34c68;--blue:#69b9ed;--gold:#e7c56b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -10%,#34304b 0,#111522 42%,#080a10 100%);color:var(--ink);font:15px system-ui,-apple-system,sans-serif;min-height:100vh;padding:14px}
+main{width:min(980px,100%);margin:auto;display:grid;grid-template-columns:minmax(0,600px) minmax(240px,1fr);gap:16px;align-items:start}
+h1{font-size:clamp(27px,6vw,43px);letter-spacing:4px;margin:2px 0 0}.sub{color:var(--muted);margin:0 0 12px;font-size:13px}
+.panel{background:#171c2add;border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 14px 40px #0005}
+#board{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border:5px solid #252c3d;border-radius:10px;overflow:hidden;touch-action:manipulation}
+.cell{border:0;min-width:0;aspect-ratio:1;position:relative;display:grid;place-items:center;padding:0;cursor:pointer;font-size:clamp(24px,6vw,48px);color:#fff}
+.cell:nth-child(16n + 1),.cell:nth-child(16n + 3),.cell:nth-child(16n + 5),.cell:nth-child(16n + 7),.cell:nth-child(16n + 10),.cell:nth-child(16n + 12),.cell:nth-child(16n + 14),.cell:nth-child(16n + 16){background:#8290a2}
+.cell{background:#e2d4bb;color:#111}
+.cell.selected{box-shadow:inset 0 0 0 4px var(--gold);z-index:1}
+.cell.reachable:after{content:"";position:absolute;width:24%;height:24%;border-radius:50%;background:#172a3d99}
+.cell.attackable:after{content:"";position:absolute;inset:5%;border:4px solid #c22e4c;border-radius:50%}
+.unit{display:grid;place-items:center;width:82%;height:82%;border-radius:13px;text-shadow:0 2px 5px #000;font-weight:900;line-height:1;filter:drop-shadow(0 3px 2px #0008)}
+.unit.p1{background:linear-gradient(145deg,#8b243c,#421627);border:2px solid #f17b91}
+.unit.p2{background:linear-gradient(145deg,#24638e,#16344f);border:2px solid #8ad2ff}
+.unit.boss{background:linear-gradient(145deg,#76602b,#332711);border:2px solid #ffe18a}
+.hp{position:absolute;bottom:2px;left:8%;width:84%;height:4px;background:#222;border-radius:4px;overflow:hidden}
+.hp i{display:block;height:100%;background:#83df9a}
+.coord{position:absolute;top:2px;left:3px;font-size:9px;color:#17202b99}
+#turn{font-weight:900;font-size:18px;margin:4px 0 8px}
+.pill{display:inline-block;padding:4px 8px;border-radius:30px;background:#293247;color:#cbd6eb;font-size:11px;font-weight:800}
+.roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:9px 0}
+.pick{border:1px solid #414b63;background:#20283a;color:var(--ink);border-radius:9px;padding:9px 7px;text-align:left;cursor:pointer}
+.pick strong{display:block;font-size:13px}.pick small{color:var(--muted);font-size:11px}
+.pick.chosen{border:2px solid var(--gold);background:#393247}
+button.action{border:1px solid #596782;background:#303b52;color:white;padding:9px 12px;border-radius:9px;font-weight:800;cursor:pointer;margin:4px 4px 0 0}
+button.primary{background:#9e2945;border-color:#e34c68}
+button:disabled{opacity:.35;cursor:not-allowed}
+#ability{width:100%;text-align:left;background:linear-gradient(110deg,#5b2341,#30223e);border:1px solid #b65b83;padding:12px;border-radius:10px;color:white;font-weight:900;margin-top:8px}
+#ability small{display:block;font-weight:500;color:#e4c5d5;margin-top:3px}
+#message{min-height:50px;color:#f2d89a;line-height:1.4;margin:10px 0}
+#feed{max-height:155px;overflow:auto;color:#b8c2d6;font-size:12px;line-height:1.5}
+.stat{display:flex;justify-content:space-between;border-top:1px solid #30394c;padding:7px 0;color:var(--muted);font-size:13px}.stat b{color:var(--ink)}
+#setup{margin:8px 0 12px}
+#setup label{display:block;color:var(--muted);font-size:12px;margin:8px 0 4px}
+select{width:100%;background:#222a3c;color:white;border:1px solid #4b5872;border-radius:8px;padding:9px}
+.help{font-size:12px;color:var(--muted);line-height:1.5}
+@media(max-width:740px){body{padding:9px}main{grid-template-columns:1fr;gap:10px}.panel{padding:11px}#board{border-width:4px}.cell{font-size:clamp(24px,8vw,42px)}}
+</style></head>
+<body><main>
+<section>
+<h1>CHAOS ARENA</h1><p class="sub">A character-controlled tactical battle. Chess rules have left the building.</p>
+<div class="panel" id="setup">
+ <div class="pill">CHARACTER SELECT</div>
+ <label for="mode">Game mode</label><select id="mode"><option value="local">2 players · same phone</option><option value="cpu">Player vs CPU</option></select>
+ <label>Player 1 · Crimson team</label><div class="roster" id="p1roster"></div>
+ <label>Player 2 · Azure team</label><div class="roster" id="p2roster"></div>
+ <button class="action primary" id="start">START BATTLE</button>
+</div>
+<div id="board" aria-label="Battle board"></div>
+<div id="turn">Choose your fighters to begin.</div>
+<div class="panel">
+ <div class="stat"><span>Selected character</span><b id="selectedName">None</b></div>
+ <div class="stat"><span>Health</span><b id="health">—</b></div>
+ <div class="stat"><span>Ability cooldown</span><b id="cooldown">—</b></div>
+ <button id="ability" disabled>Choose a character <small>Special ability</small></button>
+ <div id="message">Pick a character for each side, then start. Defeat the opposing champion to win.</div>
+ <button class="action" id="new">New battle</button><button class="action" id="endTurn" disabled>End turn</button>
+</div>
+</section>
+<aside class="panel">
+ <div class="pill">FIELD INTEL</div>
+ <h2 style="margin:9px 0 3px;font-size:19px">How to play</h2>
+ <p class="help">Each side controls one champion on an 8×8 arena. Tap your champion, then a highlighted square to move. Tap an adjacent enemy to attack. Use your unique ability when ready. First to defeat the other champion wins.</p>
+ <div class="stat"><span>Moves</span><b id="moves">0</b></div>
+ <div class="stat"><span>Mode</span><b id="modeLabel">2 players</b></div>
+ <h3 style="margin:17px 0 6px">Combat log</h3><div id="feed">No combat yet.</div>
+ <h3 style="margin:17px 0 6px">Character abilities</h3><div id="abilityInfo" class="help"></div>
+</aside>
+</main>
+<script>
+const roster={
+ sukuna:{name:"Sukuna",icon:"👹",hp:100,move:2,range:1,damage:24,ability:"Malevolent Shrine",desc:"Strike every enemy within 2 squares for 22 damage.",cool:3},
+ knight:{name:"Roaring Knight",icon:"♞",hp:125,move:3,range:1,damage:27,ability:"Dark Rift",desc:"Blink up to 3 squares, then deal 30 damage to an adjacent enemy.",cool:3},
+ aeon:{name:"First Aeon",icon:"☀️",hp:150,move:2,range:2,damage:22,ability:"World Decree",desc:"Mark a 3×3 zone. Enemies caught inside take 28 damage.",cool:4},
+};
+let picks={1:"sukuna",2:"knight"},units=[],turn=1,selected=null,moveCount=0,over=false,mode="local",logs=[];
+const $=id=>document.getElementById(id);
+function rosterUI(){for(let p of [1,2]){$("p"+p+"roster").innerHTML="";Object.entries(roster).forEach(([id,c])=>{let b=document.createElement("button");b.className="pick"+(picks[p]===id?" chosen":"");b.innerHTML=`<strong>${c.icon} ${c.name}</strong><small>${c.hp} HP · ${c.ability}</small>`;b.onclick=()=>{if(units.length)return;picks[p]=id;rosterUI()};$("p"+p+"roster").append(b)})}}
+function addLog(t){logs.unshift(t);$("feed").innerHTML=logs.slice(0,12).join("<br>")}
+function start(){mode=$("mode").value;units=[{id:1,owner:1,type:picks[1],x:1,y:6,hp:roster[picks[1]].hp,cd:0},{id:2,owner:2,type:picks[2],x:6,y:1,hp:roster[picks[2]].hp,cd:0}];turn=1;selected=null;moveCount=0;over=false;logs=[];$("modeLabel").textContent=mode==="cpu"?"vs CPU":"2 players";$("setup").style.display="none";$("message").textContent="Battle started. Crimson team moves first.";addLog("⚔️ "+roster[picks[1]].name+" vs "+roster[picks[2]].name+" — FIGHT!");render()}
+function current(){return units.find(u=>u.owner===turn&&u.hp>0)}
+function enemy(){return units.find(u=>u.owner!==turn&&u.hp>0)}
+function dist(a,b){return Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))}
+function cellsFor(u){let arr=[];for(let y=0;y<8;y++)for(let x=0;x<8;x++){if(x===u.x&&y===u.y)continue;let d=dist(u,{x,y});if(d<=roster[u.type].move&&!units.some(v=>v.hp>0&&v.x===x&&v.y===y))arr.push({x,y})}return arr}
+function render(){let b=$("board");b.innerHTML="";for(let y=0;y<8;y++)for(let x=0;x<8;x++){let el=document.createElement("button");el.className="cell";let u=units.find(v=>v.hp>0&&v.x===x&&v.y===y);if(selected&&selected.x===x&&selected.y===y)el.classList.add("selected");if(selected&&cellsFor(selected).some(c=>c.x===x&&c.y===y))el.classList.add("reachable");if(u){let div=document.createElement("div");div.className="unit "+(u.owner===1?"p1":"p2");div.textContent=roster[u.type].icon;let hp=document.createElement("span");hp.className="hp";let i=document.createElement("i");i.style.width=(u.hp/roster[u.type].hp*100)+"%";hp.append(i);div.append(hp);el.append(div)}if(x===0){let co=document.createElement("span");co.className="coord";co.textContent=8-y;el.append(co)}el.onclick=()=>tap(x,y);b.append(el)}
+let u=selected||current();$("turn").textContent=over?"BATTLE OVER":(turn===1?"Crimson":"Azure")+" team · "+roster[current()?.type||picks[turn]].name+" to act";$("selectedName").textContent=u?roster[u.type].name:"None";$("health").textContent=u?u.hp+" / "+roster[u.type].hp:"—";$("cooldown").textContent=u?(u.cd?"Ready in "+u.cd+" turn(s)":"READY"):"—";$("ability").disabled=!u||over||u.owner!==turn||u.cd>0;$("ability").innerHTML=u?roster[u.type].ability+(u.cd?` · CD ${u.cd}`:""):`Choose a character`+`<small>Special ability</small>`;$("ability").innerHTML+=u?`<small>${roster[u.type].desc}</small>`:"";$("moves").textContent=moveCount;$("endTurn").disabled=over}
+function tap(x,y){if(over||$("setup").style.display!=="none")return;if(mode==="cpu"&&turn===2)return;let at=units.find(u=>u.hp>0&&u.x===x&&u.y===y);if(at&&at.owner===turn){selected=at;render();return}if(!selected)return;let d=dist(selected,{x,y}),foe=units.find(u=>u.hp>0&&u.owner!==turn&&u.x===x&&u.y===y);if(foe&&d<=roster[selected.type].range){attack(selected,foe,roster[selected.type].damage);selected=null;afterAction();return}if(!at&&cellsFor(selected).some(c=>c.x===x&&c.y===y)){selected.x=x;selected.y=y;addLog(roster[selected.type].name+" moves.");selected=null;afterAction();return}$("message").textContent="That square is out of range."}
+function attack(a,b,dmg){b.hp=Math.max(0,b.hp-dmg);addLog(roster[a.type].name+" hits "+roster[b.type].name+" for "+dmg+" damage.");if(!b.hp){addLog("💥 "+roster[b.type].name+" has been defeated!");over=true;$("message").textContent=roster[a.type].name+" WINS THE BATTLE."}}
+function useAbility(){let u=current();if(!u||u.cd||over)return;let c=roster[u.type],foe=enemy();if(u.type==="sukuna"){if(dist(u,foe)>2){$("message").textContent="No enemy in Malevolent Shrine range (2 squares).";return}foe.hp=Math.max(0,foe.hp-22);addLog("🩸 MALEVOLENT SHRINE: "+foe.hp+" HP remain.");}
+else if(u.type==="knight"){let spots=[];for(let y=0;y<8;y++)for(let x=0;x<8;x++)if(dist(u,{x,y})<=3&&!(x===u.x&&y===u.y)&&!units.some(v=>v.hp>0&&v.x===x&&v.y===y))spots.push({x,y});if(!spots.length){$("message").textContent="No open landing squares.";return}let target=spots.sort((a,b)=>dist(a,foe)-dist(b,foe))[0];u.x=target.x;u.y=target.y;if(dist(u,foe)<=1){foe.hp=Math.max(0,foe.hp-30);addLog("🕳️ DARK RIFT: blink + 30 damage!")}else addLog("🕳️ DARK RIFT: the Knight blinks across the arena.");}
+else{if(dist(u,foe)>3){$("message").textContent="World Decree needs an enemy within 3 squares.";return}foe.hp=Math.max(0,foe.hp-28);addLog("☀️ WORLD DECREE: reality strikes for 28 damage.");}
+u.cd=c.cool;if(!foe.hp){over=true;$("message").textContent=c.name+" wins with "+c.ability+"!"}else afterAction()}
+function afterAction(){moveCount++;if(!over){let u=current();if(u&&u.cd>0){} }render();if(!over){endTurn();}}
+function endTurn(){if(over)return;let old=current();if(old&&old.cd>0)old.cd--;turn=turn===1?2:1;selected=null;render();if(mode==="cpu"&&turn===2)setTimeout(cpuMove,450)}
+function cpuMove(){if(over)return;let u=current(),foe=enemy();if(!u||!foe)return;if(u.cd===0&&dist(u,foe)<= (u.type==="aeon"?3:2)){selected=u;useAbility();return}if(dist(u,foe)<=roster[u.type].range){attack(u,foe,roster[u.type].damage);afterAction();return}let spots=cellsFor(u);if(spots.length){spots.sort((a,b)=>dist(a,foe)-dist(b,foe));u.x=spots[0].x;u.y=spots[0].y;addLog("CPU moves "+roster[u.type].name+".");afterAction()}}
+$("ability").onclick=useAbility;$("endTurn").onclick=endTurn;$("start").onclick=start;$("new").onclick=()=>{$("setup").style.display="block";units=[];selected=null;render();rosterUI();$("message").textContent="Choose characters and start a new battle."};
+rosterUI();$("abilityInfo").innerHTML=Object.values(roster).map(c=>`<b>${c.icon} ${c.name}</b> — ${c.ability}: ${c.desc}`).join("<br><br>");
+render();
+</script></body></html>
